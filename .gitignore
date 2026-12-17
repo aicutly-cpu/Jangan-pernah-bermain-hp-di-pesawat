@@ -1,0 +1,10 @@
+node_modules/
+out/
+.venv/
+public/audio/*
+!public/audio/hp-pesawat.wav
+projects/*/final.json
+!projects/hp-pesawat/final.json
+projects/*/sheet.json
+projects/*/storyboard.json
+lab/target/target_sheet.jpg

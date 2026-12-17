@@ -1,0 +1,35 @@
+HOW DANGEROUS IS IT TO USE YOUR PHONE ON AN AIRPLANE?
+Imagine an airplane cruising at an altitude of 10,000 meters.
+All the passengers are sitting peacefully.
+But there's one person secretly turning on their phone.
+It doesn't seem dangerous, right?
+But did you know that your phone's signal could potentially interfere with some of the technology used inside an aircraft?
+When your phone is turned on, it constantly communicates with nearby cell towers to search for a mobile network.
+This communication happens through radio waves.
+On the ground, your phone usually connects to the nearest cell tower.
+But when you're flying, things become very different.
+Your phone may detect signals from multiple cell towers at once, making its cellular connection less reliable.
+This is one of the reasons why regular cellular service is restricted during flights.
+Now, let's look at the most interesting part.
+Airplanes also rely on radio waves to operate several important technologies.
+First, there's VHF Radio.
+This technology allows pilots to communicate with air traffic controllers, also known as ATC.
+Second, there's ILS, or the Instrument Landing System.
+This system provides guidance to help pilots align the aircraft with the runway, especially when visibility is poor.
+There's also VOR navigation, which helps aircraft determine their direction using signals from ground-based transmitters.
+Now, imagine if electronic devices inside the cabin produced electromagnetic interference that reached these sensitive receivers.
+Communication could be disrupted, or navigation information could potentially be affected.
+That's the kind of risk aviation authorities want to prevent.
+But wait.
+Can a single phone actually make an airplane crash?
+Not exactly.
+Modern aircraft are designed with protection against electromagnetic interference.
+In fact, special testing procedures are used to make sure aircraft can withstand emissions from personal electronic devices.
+However, that doesn't mean interference is completely impossible.
+That's why airlines still restrict devices that haven't been approved for use during flight.
+So, what exactly does airplane mode do?
+It disables your phone's cellular transmitter, preventing it from continuously searching for and communicating with cell towers.
+On supported devices, and when permitted by the airline, Wi-Fi and Bluetooth can still be enabled separately.
+So, it's not that a single phone will automatically bring down an airplane.
+It's about keeping aircraft communication and navigation systems reliable, while avoiding unnecessary risks.
+So, don't forget to turn on airplane mode when instructed.
