@@ -1,0 +1,131 @@
+# HP di Pesawat - render manual: Actions -> "Render HP di Pesawat" -> Run workflow.
+# Frame dibagi per job, dirender tanpa audio, digabung, lalu public/audio/hp-pesawat.wav ditempel.
+name: Render HP di Pesawat
+
+on:
+  workflow_dispatch:
+    inputs:
+      props:
+        description: 'uji.json = tes 3 detik; final.json = video penuh'
+        required: true
+        default: 'uji.json'
+        type: choice
+        options: [uji.json, final.json]
+      chunk_size:
+        description: 'Frame per job'
+        required: true
+        default: '170'
+        type: string
+      scale:
+        description: 'Skala dari 1080x1920 (1 = penuh, 0.5 = 540x960)'
+        required: true
+        default: '1'
+        type: string
+      concurrency:
+        description: 'Tab Chrome per job'
+        required: true
+        default: '1'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Susun pembagian frame
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+      total: ${{ steps.m.outputs.total }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: m
+        env:
+          PROPS: projects/hp-pesawat/${{ inputs.props }}
+          CHUNK: ${{ inputs.chunk_size }}
+        run: |
+          test -f "$PROPS" || { echo "::error::$PROPS belum ada di repo"; exit 1; }
+          test -f public/audio/hp-pesawat.wav || { echo "::error::audio belum ada di repo"; exit 1; }
+          node -e '
+            const fs = require("fs");
+            const total = JSON.parse(fs.readFileSync(process.env.PROPS)).shots.shots.reduce((n, s) => n + s.frames, 0);
+            const c = Number(process.env.CHUNK);
+            const include = [];
+            for (let s = 0, i = 0; s < total; s += c, i++)
+              include.push({ index: String(i).padStart(3, "0"), range: `${s}-${Math.min(s + c, total) - 1}` });
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify({ include })}\ntotal=${total}\n`);
+            console.log(`${total} frame, ${include.length} job`);
+          '
+
+  render:
+    name: Render ${{ matrix.range }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+      - name: Library sistem untuk Chrome headless
+        run: |
+          sudo apt-get update -y
+          for p in libnss3 libdbus-1-3 libatk1.0-0 libatk-bridge2.0-0 libgbm1 libxrandr2 libxkbcommon0 libxfixes3 libxcomposite1 libxdamage1 libpango-1.0-0 libcairo2 libcups2 libasound2t64 libasound2 fonts-dejavu-core; do
+            sudo apt-get install -y --no-install-recommends "$p" || true
+          done
+      - run: npx remotion browser ensure
+      - name: Render bagian video (tanpa audio)
+        env:
+          RANGE: ${{ matrix.range }}
+          PROPS: ${{ inputs.props }}
+          SCALE: ${{ inputs.scale }}
+          CONC: ${{ inputs.concurrency }}
+        run: |
+          mkdir -p out
+          npx remotion render src/index.ts Final out/chunk.mp4 \
+            --props="projects/hp-pesawat/$PROPS" \
+            --concurrency="$CONC" --gl=swangle --timeout=300000 --scale="$SCALE" \
+            --codec=h264 --crf=18 --pixel-format=yuv420p --muted --frames="$RANGE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chunk-${{ matrix.index }}
+          path: out/chunk.mp4
+          retention-days: 3
+
+  merge:
+    name: Gabung video
+    needs: [plan, render]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: chunk-*
+          path: chunks
+      - name: Gabung, tempel audio, periksa
+        env:
+          TOTAL: ${{ needs.plan.outputs.total }}
+        run: |
+          for d in $(ls -d chunks/chunk-* | sort); do echo "file '$PWD/$d/chunk.mp4'"; done > list.txt
+          ffmpeg -y -v error -f concat -safe 0 -i list.txt -c copy video_only.mp4
+          mkdir -p out
+          ffmpeg -y -v error -i video_only.mp4 -i public/audio/hp-pesawat.wav \
+            -map 0:v:0 -map 1:a:0 -c:v copy -af loudnorm=I=-14:TP=-1.5 -ar 48000 -c:a aac -b:a 192k -shortest \
+            -movflags +faststart out/hp-pesawat.mp4
+          N=$(ffprobe -v error -select_streams v:0 -count_packets -show_entries stream=nb_read_packets -of csv=p=0 out/hp-pesawat.mp4)
+          echo "Frame: $N / $TOTAL"
+          test "$N" -eq "$TOTAL"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hp-pesawat-video
+          path: out/hp-pesawat.mp4
+          retention-days: 7
