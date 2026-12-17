@@ -1,0 +1,40 @@
+name: Gabung saja
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: ID run render yang chunk-nya dipakai
+        required: true
+
+jobs:
+  gabung:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: chunk-*
+          path: chunks
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Gabung, tempel audio, periksa
+        env:
+          TOTAL: 5259
+        run: |
+          for d in $(ls -d chunks/chunk-* | sort); do echo "file '$PWD/$d/chunk.mp4'"; done > list.txt
+          ffmpeg -y -v error -f concat -safe 0 -i list.txt -c copy video_only.mp4
+          mkdir -p out
+          ffmpeg -y -v error -i video_only.mp4 -i public/audio/hp-pesawat.wav \
+            -map 0:v:0 -map 1:a:0 -c:v copy \
+            -af "loudnorm=I=-14:TP=-1.5,apad" -ar 48000 -c:a aac -b:a 192k -shortest \
+            -movflags +faststart out/hp-pesawat.mp4
+          for f in video_only.mp4 out/hp-pesawat.mp4; do
+            N=$(ffprobe -v error -select_streams v:0 -count_packets -show_entries stream=nb_read_packets -of csv=p=0 $f)
+            echo "$f: $N / $TOTAL"
+          done
+          test "$N" -eq "$TOTAL"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hp-pesawat
+          path: out/hp-pesawat.mp4
